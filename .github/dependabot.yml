@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "github.com/rudderlabs/*"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+    groups:
+      go-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      go-deps:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "rudderlabs/*"
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

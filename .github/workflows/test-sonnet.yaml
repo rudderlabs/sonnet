@@ -1,0 +1,83 @@
+name: Tests sonnet
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Vet and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # Checkout reads the repository.
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test -race -shuffle=on ./...
+
+  tidy-and-format:
+    name: Check Go module and formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # Checkout reads the repository.
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check release module path
+        shell: bash
+        run: |
+          module_path=$(go list -m)
+          major=$(jq -er '.["."] | capture("^(?<major>0|[1-9][0-9]*)\\.").major' .release-please-manifest.json)
+          if [[ "$module_path" =~ /v([0-9]+)$ ]]; then
+            [[ "$major" == "${BASH_REMATCH[1]}" ]] && exit 0
+          elif [[ "$major" == 0 || "$major" == 1 ]]; then
+            exit 0
+          fi
+          printf 'Release major %s does not match Go module path %s\n' "$major" "$module_path" >&2
+          exit 1
+      - name: Check go mod tidy
+        run: |
+          go mod tidy
+          changes="$(git status --porcelain --untracked-files=all -- go.mod go.sum)"
+          if [ -n "$changes" ]; then
+            printf 'go mod tidy changed these files:\n%s\n' "$changes"
+            exit 1
+          fi
+      - name: Check gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            printf 'gofmt would change these files:\n%s\n' "$unformatted"
+            exit 1
+          fi
