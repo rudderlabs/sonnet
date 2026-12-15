@@ -2035,22 +2035,31 @@ func TestUnmarshalSyntax(t *testing.T) {
 type unexportedFields struct {
 	Name string
 	m    map[string]any `json:"-"`
-	m2   map[string]any `json:"abcd"`
+	m2   map[string]any
 
 	s []int `json:"-"`
 }
 
 func TestUnmarshalUnexported(t *testing.T) {
 	input := `{"Name": "Bob", "m": {"x": 123}, "m2": {"y": 456}, "abcd": {"z": 789}, "s": [2, 3]}`
-	want := &unexportedFields{Name: "Bob"}
+	// Add the tag at runtime because vet rejects it on an unexported field.
+	fields := reflect.VisibleFields(reflect.TypeFor[unexportedFields]())
+	for i := range fields {
+		if fields[i].Name == "m2" {
+			fields[i].Tag = `json:"abcd"`
+		}
+	}
+	fixtureType := reflect.StructOf(fields)
+	want := reflect.New(fixtureType)
+	want.Elem().FieldByName("Name").SetString("Bob")
 
-	out := &unexportedFields{}
+	out := reflect.New(fixtureType).Interface()
 	err := Unmarshal([]byte(input), out)
 	if err != nil {
 		t.Errorf("got error %v, expected nil", err)
 	}
-	if !reflect.DeepEqual(out, want) {
-		t.Errorf("got %q, want %q", out, want)
+	if !reflect.DeepEqual(out, want.Interface()) {
+		t.Errorf("got %+v, want %+v", out, want.Interface())
 	}
 }
 

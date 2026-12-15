@@ -20,9 +20,15 @@ But that's not all. even with these downsides, they're still slow.
 
 ### Installation
 
+This version requires Go 1.27.5 or later.
+
 ```
 go get github.com/rudderlabs/sonnet
 ```
+
+### Releases
+
+Merge the release-please PR to publish a release.
 
 ### Usage
 
