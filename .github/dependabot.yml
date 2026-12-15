@@ -35,4 +35,3 @@ updates:
         patterns: ["*"]
       actions:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
